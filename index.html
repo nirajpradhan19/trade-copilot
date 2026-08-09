@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trade Co-Pilot — Your Second Brain for Options Trading</title>
+  <meta name="description" content="Real-time Nifty & Sensex options trading terminal with VWAP, MACD signals and discipline management">
+  <link rel="stylesheet" href="styles.css">
+  <!-- TradingView Lightweight Charts -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="header" id="header">
+    <div class="header__logo">
+      <div class="header__logo-icon">⚡</div>
+      <span>TradeCoPilot</span>
+    </div>
+
+    <div class="header__market-strip">
+      <div class="header__ticker" id="ticker-nifty">
+        <span class="header__ticker-name">NIFTY</span>
+        <span class="header__ticker-price" id="nifty-price">—</span>
+        <span class="header__ticker-change neutral" id="nifty-change">0.00%</span>
+      </div>
+      <div class="header__ticker" id="ticker-sensex">
+        <span class="header__ticker-name">SENSEX</span>
+        <span class="header__ticker-price" id="sensex-price">—</span>
+        <span class="header__ticker-change neutral" id="sensex-change">0.00%</span>
+      </div>
+    </div>
+
+    <div class="header__pnl-strip">
+      <div class="header__pnl">
+        <span class="header__pnl-label">Day P&L</span>
+        <span class="header__pnl-value neutral" id="header-pnl">₹0</span>
+      </div>
+      <div class="header__pnl">
+        <span class="header__pnl-label">Trades</span>
+        <span class="header__pnl-value neutral" id="header-trades">0</span>
+      </div>
+      <div class="header__status demo" id="connection-status">
+        <span class="header__status-dot"></span>
+        <span id="status-text">DEMO</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <nav class="sidebar" id="sidebar">
+    <!-- Signal Mini Card -->
+    <div class="sidebar__signal-card" id="sidebar-signal">
+      <div class="sidebar__signal-title">Current Signal</div>
+      <div class="sidebar__signal-score">
+        <div class="sidebar__signal-dots" id="signal-dots">
+          <div class="sidebar__signal-dot"></div>
+          <div class="sidebar__signal-dot"></div>
+          <div class="sidebar__signal-dot"></div>
+          <div class="sidebar__signal-dot"></div>
+          <div class="sidebar__signal-dot"></div>
+        </div>
+        <span class="sidebar__signal-direction neutral" id="signal-direction">WAIT</span>
+      </div>
+    </div>
+
+    <div class="sidebar__section">
+      <div class="sidebar__section-label">Trading</div>
+      <div class="sidebar__nav">
+        <a class="sidebar__nav-item active" data-view="dashboard" id="nav-dashboard">
+          <span class="sidebar__nav-icon">📊</span>
+          Dashboard
+        </a>
+        <a class="sidebar__nav-item" data-view="signals" id="nav-signals">
+          <span class="sidebar__nav-icon">🎯</span>
+          Signals
+        </a>
+        <a class="sidebar__nav-item" data-view="chart" id="nav-chart">
+          <span class="sidebar__nav-icon">📈</span>
+          Chart
+        </a>
+        <a class="sidebar__nav-item" data-view="optionchain" id="nav-optionchain">
+          <span class="sidebar__nav-icon">🔗</span>
+          Option Chain
+        </a>
+        <a class="sidebar__nav-item" data-view="positions" id="nav-positions">
+          <span class="sidebar__nav-icon">💰</span>
+          Positions & P&L
+        </a>
+        <a class="sidebar__nav-item" data-view="orders" id="nav-orders">
+          <span class="sidebar__nav-icon">📋</span>
+          Orders
+        </a>
+      </div>
+    </div>
+
+    <div class="sidebar__divider"></div>
+
+    <div class="sidebar__section">
+      <div class="sidebar__section-label">Discipline</div>
+      <div class="sidebar__nav">
+        <a class="sidebar__nav-item" data-view="journal" id="nav-journal">
+          <span class="sidebar__nav-icon">📓</span>
+          Journal
+        </a>
+        <a class="sidebar__nav-item" data-view="analytics" id="nav-analytics">
+          <span class="sidebar__nav-icon">📉</span>
+          Analytics
+        </a>
+        <a class="sidebar__nav-item" data-view="settings" id="nav-settings">
+          <span class="sidebar__nav-icon">⚙️</span>
+          Settings
+        </a>
+      </div>
+    </div>
+
+    <div class="sidebar__divider"></div>
+
+    <!-- Daily Target Progress -->
+    <div class="sidebar__section" style="margin-top: auto;">
+      <div class="sidebar__section-label">Daily Target</div>
+      <div style="padding: 0 12px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+          <span style="color: var(--text-sidebar); font-size: 11px;">Progress</span>
+          <span style="color: var(--text-header); font-size: 11px; font-family: var(--font-mono); font-weight: 600;" id="target-progress-text">₹0 / ₹500</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-bar__fill positive" id="target-progress-bar" style="width: 0%"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 8px;">
+          <span style="color: var(--text-tertiary); font-size: 10px;">Max Loss: <span style="color: var(--color-bearish);" id="max-loss-display">₹300</span></span>
+          <span style="color: var(--text-tertiary); font-size: 10px;">Score: <span style="color: var(--color-bullish);" id="discipline-score-mini">10</span>/10</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ═══ MAIN CONTENT ═══ -->
+  <main class="main-content" id="main-content">
+
+    <!-- ── DASHBOARD VIEW ── -->
+    <div class="view-page active" id="view-dashboard">
+      <!-- Stat Cards -->
+      <div class="dashboard-grid dashboard-grid--overview" style="margin-bottom: var(--space-lg);">
+        <div class="stat-card">
+          <div class="stat-card__label">Day P&L</div>
+          <div class="stat-card__value" id="stat-day-pnl">₹0</div>
+          <div class="stat-card__sub" id="stat-day-pnl-sub">Realized + Unrealized</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Trades Today</div>
+          <div class="stat-card__value" id="stat-trades">0</div>
+          <div class="stat-card__sub" id="stat-trades-sub">Max: 200</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Win Rate</div>
+          <div class="stat-card__value" id="stat-winrate">—</div>
+          <div class="stat-card__sub" id="stat-winrate-sub">Today's trades</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Signal Score</div>
+          <div class="stat-card__value" id="stat-signal">0/5</div>
+          <div class="stat-card__sub" id="stat-signal-sub">Waiting for data</div>
+        </div>
+      </div>
+
+      <!-- Chart Panel -->
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title">
+            <span class="panel__title-icon">📈</span>
+            <span id="chart-title">NIFTY 50 — 15 Min</span>
+          </div>
+          <div class="panel__actions">
+            <div class="chart-toolbar">
+              <button class="chart-toolbar__btn" data-tf="5" id="tf-5m">5m</button>
+              <button class="chart-toolbar__btn active" data-tf="15" id="tf-15m">15m</button>
+              <button class="chart-toolbar__btn" data-tf="60" id="tf-1h">1H</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <div class="chart-container" id="main-chart"></div>
+        </div>
+      </div>
+
+      <!-- MACD Sub-Chart -->
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title">
+            <span class="panel__title-icon">📊</span>
+            MACD (12, 26, 9)
+          </div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <div class="chart-container chart-container--macd" id="macd-chart"></div>
+        </div>
+      </div>
+
+      <!-- Signal Factors -->
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title">
+            <span class="panel__title-icon">🎯</span>
+            Trade Signal — 5 Factor Checklist
+          </div>
+          <span class="badge badge--info" id="signal-badge">WAITING</span>
+        </div>
+        <div class="panel__body">
+          <div class="signal-hero neutral" id="signal-hero">
+            <div class="signal-hero__score">
+              <span id="signal-score-num">0</span>
+              <span class="signal-hero__score-label">/5</span>
+            </div>
+            <div class="signal-hero__info">
+              <div class="flex-between">
+                <div>
+                  <div class="signal-hero__direction neutral" id="signal-hero-direction">WAITING FOR SIGNALS</div>
+                  <div class="signal-hero__scenario" id="signal-hero-scenario">Analyzing market conditions...</div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button class="btn btn--primary" style="background: var(--color-bullish);" id="btn-quick-buy-ce">⚡ BUY CE (10 Lots)</button>
+                  <button class="btn btn--primary" style="background: var(--color-bearish);" id="btn-quick-buy-pe">⚡ BUY PE (10 Lots)</button>
+                </div>
+              </div>
+              <div class="signal-factors" id="signal-factors">
+                <div class="signal-factor">
+                  <span class="signal-factor__check neutral" id="sf-candle-check">—</span>
+                  <span class="signal-factor__label">15-Min Candle Color</span>
+                  <span class="signal-factor__value" id="sf-candle-value">—</span>
+                </div>
+                <div class="signal-factor">
+                  <span class="signal-factor__check neutral" id="sf-vwap-check">—</span>
+                  <span class="signal-factor__label">Price vs VWAP</span>
+                  <span class="signal-factor__value" id="sf-vwap-value">—</span>
+                </div>
+                <div class="signal-factor">
+                  <span class="signal-factor__check neutral" id="sf-macd-check">—</span>
+                  <span class="signal-factor__label">MACD vs Signal Line</span>
+                  <span class="signal-factor__value" id="sf-macd-value">—</span>
+                </div>
+                <div class="signal-factor">
+                  <span class="signal-factor__check neutral" id="sf-dayhl-check">—</span>
+                  <span class="signal-factor__label">Day High/Low Breakout</span>
+                  <span class="signal-factor__value" id="sf-dayhl-value">—</span>
+                </div>
+                <div class="signal-factor">
+                  <span class="signal-factor__check neutral" id="sf-pcr-check">—</span>
+                  <span class="signal-factor__label">PCR Direction (Call/Put)</span>
+                  <span class="signal-factor__value" id="sf-pcr-value">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SIGNALS VIEW ── -->
+    <div class="view-page" id="view-signals">
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">🎯</span> Signal History</div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <table class="data-table" id="signal-history-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Direction</th>
+                <th>Score</th>
+                <th>Candle</th>
+                <th>VWAP</th>
+                <th>MACD</th>
+                <th>Day H/L</th>
+                <th>PCR</th>
+                <th>Action Taken</th>
+              </tr>
+            </thead>
+            <tbody id="signal-history-body">
+              <tr><td colspan="9" class="text-center text-muted" style="padding: 40px;">Signals will appear here during market hours</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CHART VIEW (Full) ── -->
+    <div class="view-page" id="view-chart">
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📈</span> <span id="full-chart-title">NIFTY 50</span></div>
+          <div class="panel__actions">
+            <div class="chart-toolbar">
+              <button class="chart-toolbar__btn" data-tf="1">1m</button>
+              <button class="chart-toolbar__btn" data-tf="5">5m</button>
+              <button class="chart-toolbar__btn active" data-tf="15">15m</button>
+              <button class="chart-toolbar__btn" data-tf="60">1H</button>
+            </div>
+            <div class="chart-toolbar" style="margin-left: 16px;">
+              <button class="chart-toolbar__btn active" data-idx="NIFTY">Nifty</button>
+              <button class="chart-toolbar__btn" data-idx="SENSEX">Sensex</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <div class="chart-container" id="full-chart" style="height: 500px;"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📊</span> MACD (12, 26, 9)</div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <div class="chart-container chart-container--macd" id="full-macd-chart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── OPTION CHAIN VIEW ── -->
+    <div class="view-page" id="view-optionchain">
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">🔗</span> Option Chain</div>
+          <div class="panel__actions">
+            <span class="badge badge--info" id="oc-index">NIFTY</span>
+            <span class="badge badge--info" id="oc-expiry">—</span>
+            <span class="badge badge--info" id="oc-spot">Spot: —</span>
+          </div>
+        </div>
+        <div class="panel__body panel__body--flush" style="max-height: 500px; overflow-y: auto;">
+          <table class="oc-table" id="option-chain-table">
+            <thead>
+              <tr>
+                <th class="calls-header">OI</th>
+                <th class="calls-header">Chg OI</th>
+                <th class="calls-header">Volume</th>
+                <th class="calls-header">IV</th>
+                <th class="calls-header">LTP</th>
+                <th class="strike-header">Strike</th>
+                <th class="puts-header">LTP</th>
+                <th class="puts-header">IV</th>
+                <th class="puts-header">Volume</th>
+                <th class="puts-header">Chg OI</th>
+                <th class="puts-header">OI</th>
+              </tr>
+            </thead>
+            <tbody id="oc-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- OI Analysis -->
+      <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; gap: var(--space-lg);">
+        <div class="stat-card">
+          <div class="stat-card__label">PCR (Put-Call Ratio)</div>
+          <div class="stat-card__value" id="oc-pcr">—</div>
+          <div class="stat-card__sub" id="oc-pcr-trend">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Max Pain</div>
+          <div class="stat-card__value" id="oc-maxpain">—</div>
+          <div class="stat-card__sub" id="oc-maxpain-diff">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── POSITIONS & P&L VIEW ── -->
+    <div class="view-page" id="view-positions">
+      <div class="dashboard-grid dashboard-grid--overview" style="margin-bottom: var(--space-lg);">
+        <div class="stat-card">
+          <div class="stat-card__label">Realized P&L</div>
+          <div class="stat-card__value" id="pos-realized">₹0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Unrealized P&L</div>
+          <div class="stat-card__value" id="pos-unrealized">₹0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Total P&L</div>
+          <div class="stat-card__value" id="pos-total">₹0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Open Positions</div>
+          <div class="stat-card__value" id="pos-count">0</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📈</span> Intraday Equity Curve</div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <div class="chart-container" id="equity-chart" style="height: 200px;"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">💰</span> Open Positions</div>
+          <div class="panel__actions">
+            <button class="btn btn--danger btn--sm" id="btn-square-all" onclick="TradeEngine.squareAll()">🛑 Square All Positions</button>
+          </div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <table class="data-table" id="positions-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Qty</th>
+                <th>Avg Price</th>
+                <th>LTP</th>
+                <th>P&L</th>
+                <th>P&L %</th>
+                <th>Signal</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="positions-body">
+              <tr><td colspan="8" class="text-center text-muted" style="padding: 40px;">No open positions</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ORDERS VIEW ── -->
+    <div class="view-page" id="view-orders">
+      <div class="dashboard-grid dashboard-grid--overview" style="margin-bottom: var(--space-lg);">
+        <div class="stat-card">
+          <div class="stat-card__label">Total Orders</div>
+          <div class="stat-card__value" id="ob-total-orders">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Open Orders</div>
+          <div class="stat-card__value" id="ob-open-orders">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Buy Orders</div>
+          <div class="stat-card__value" id="ob-buy-orders">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">Sell Orders</div>
+          <div class="stat-card__value" id="ob-sell-orders">0</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📋</span> Today's Orders</div>
+        </div>
+        <div class="panel__body panel__body--flush">
+          <table class="data-table" id="orders-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Symbol</th>
+                <th>Txn</th>
+                <th>Lots (Qty)</th>
+                <th>Product</th>
+                <th>Type</th>
+                <th>Order Price</th>
+                <th>Avg Price</th>
+                <th>Status</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="orders-body">
+              <tr><td colspan="10" class="text-center text-muted" style="padding: 40px;">No orders placed today</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── JOURNAL VIEW ── -->
+    <div class="view-page" id="view-journal">
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📓</span> Today's Journal</div>
+          <div class="panel__actions">
+            <span class="badge badge--info" id="journal-date">—</span>
+            <button class="btn btn--primary btn--sm" id="journal-save-btn">💾 Save</button>
+          </div>
+        </div>
+        <div class="panel__body">
+          <div class="journal-entry">
+            <div class="journal-entry__header">
+              <span class="journal-entry__date" id="journal-today-date">Today</span>
+              <span class="journal-entry__score high" id="journal-today-score">10/10</span>
+            </div>
+
+            <!-- Auto-generated stats -->
+            <div class="dashboard-grid" style="grid-template-columns: repeat(3, 1fr); gap: var(--space-md); margin-bottom: var(--space-lg);">
+              <div class="stat-card">
+                <div class="stat-card__label">P&L</div>
+                <div class="stat-card__value" id="journal-pnl">₹0</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card__label">Trades</div>
+                <div class="stat-card__value" id="journal-trades">0</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card__label">Win Rate</div>
+                <div class="stat-card__value" id="journal-winrate">—</div>
+              </div>
+            </div>
+
+            <!-- Mistake Checklist -->
+            <h4 style="margin-bottom: var(--space-sm); font-size: var(--text-sm); color: var(--text-secondary);">⚠️ Mistake Checklist (auto-detected)</h4>
+            <div id="mistake-checklist" style="margin-bottom: var(--space-lg);">
+              <div class="discipline-checklist__item">
+                <span class="discipline-checklist__status ok" id="mc-overtrade">✓</span>
+                <span>Stayed within max trades limit</span>
+              </div>
+              <div class="discipline-checklist__item">
+                <span class="discipline-checklist__status ok" id="mc-maxloss">✓</span>
+                <span>Respected max daily loss</span>
+              </div>
+              <div class="discipline-checklist__item">
+                <span class="discipline-checklist__status ok" id="mc-signal">✓</span>
+                <span>Only traded with ≥4/5 signal score</span>
+              </div>
+              <div class="discipline-checklist__item">
+                <span class="discipline-checklist__status ok" id="mc-averaging">✓</span>
+                <span>Did not average losing positions</span>
+              </div>
+              <div class="discipline-checklist__item">
+                <span class="discipline-checklist__status ok" id="mc-target">✓</span>
+                <span>Stopped after hitting daily target</span>
+              </div>
+              <div class="discipline-checklist__item">
+                <span class="discipline-checklist__status ok" id="mc-herozero">✓</span>
+                <span>No hero-to-zero expiry trades</span>
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <h4 style="margin-bottom: var(--space-sm); font-size: var(--text-sm); color: var(--text-secondary);">📝 Notes</h4>
+            <textarea class="journal-notes" id="journal-notes" placeholder="What went well today? What could be improved? How did you feel while trading?"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Past Entries -->
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📅</span> Past Entries</div>
+        </div>
+        <div class="panel__body" id="journal-past-entries">
+          <div class="empty-state">
+            <div class="empty-state__icon">📓</div>
+            <div class="empty-state__title">No past journal entries</div>
+            <p class="text-muted">Your journal entries will appear here as you save them.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS VIEW ── -->
+    <div class="view-page" id="view-analytics">
+      <div class="panel">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">📉</span> Trading Analytics</div>
+        </div>
+        <div class="panel__body">
+          <div class="empty-state">
+            <div class="empty-state__icon">📊</div>
+            <div class="empty-state__title">Analytics Coming Soon</div>
+            <p class="text-muted">Complete a few trading days with the journal to see patterns and insights.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SETTINGS VIEW ── -->
+    <div class="view-page" id="view-settings">
+      <div class="panel" style="margin-bottom: var(--space-lg);">
+        <div class="panel__header">
+          <div class="panel__title"><span class="panel__title-icon">⚙️</span> Trading Rules</div>
+        </div>
+        <div class="panel__body">
+          <div class="settings-group">
+            <div class="settings-group__title">Risk Management</div>
+            <div class="settings-row">
+              <div class="settings-row__label">Max Daily Loss<small>Stop trading when loss exceeds this</small></div>
+              <input class="settings-input" type="number" id="setting-max-loss" value="300" min="0">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">Daily Profit Target<small>Alert when target is reached</small></div>
+              <input class="settings-input" type="number" id="setting-daily-target" value="500" min="0">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">Max Trades Per Day<small>Alert when trade count exceeded</small></div>
+              <input class="settings-input" type="number" id="setting-max-trades" value="200" min="0">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">Expiry Day Lot Reduction<small>Reduce position size on expiry by this %</small></div>
+              <input class="settings-input" type="number" id="setting-expiry-reduction" value="50" min="0" max="100">
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group__title">Lot Sizes (Contract Qty)</div>
+            <div class="settings-row">
+              <div class="settings-row__label">NIFTY Lot Size<small>Qty per 1 NIFTY option contract</small></div>
+              <input class="settings-input" type="number" id="setting-nifty-lot" value="75" min="1">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">SENSEX Lot Size<small>Qty per 1 SENSEX option contract</small></div>
+              <input class="settings-input" type="number" id="setting-sensex-lot" value="20" min="1">
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group__title">Signal Parameters</div>
+            <div class="settings-row">
+              <div class="settings-row__label">Default Timeframe<small>Primary candle timeframe</small></div>
+              <select class="settings-input" id="setting-timeframe">
+                <option value="5">5 min</option>
+                <option value="15" selected>15 min</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">MACD Fast Period</div>
+              <input class="settings-input" type="number" id="setting-macd-fast" value="12" min="1">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">MACD Slow Period</div>
+              <input class="settings-input" type="number" id="setting-macd-slow" value="26" min="1">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">MACD Signal Period</div>
+              <input class="settings-input" type="number" id="setting-macd-signal" value="9" min="1">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">RSI Period</div>
+              <input class="settings-input" type="number" id="setting-rsi-period" value="14" min="1">
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group__title">Alerts</div>
+            <div class="settings-row">
+              <div class="settings-row__label">Sound Alerts<small>Play sound on signal changes</small></div>
+              <label class="toggle">
+                <input type="checkbox" id="setting-sound-alerts" checked>
+                <span class="toggle__slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">2 PM Checkpoint<small>Alert if day is negative after 2 PM</small></div>
+              <label class="toggle">
+                <input type="checkbox" id="setting-2pm-check" checked>
+                <span class="toggle__slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row__label">Expiry Day Warnings<small>Extra caution on Tue (Nifty) and Thu (Sensex)</small></div>
+              <label class="toggle">
+                <input type="checkbox" id="setting-expiry-warn" checked>
+                <span class="toggle__slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <button class="btn btn--primary" id="settings-save-btn">💾 Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ═══ ALERTS PANEL (Right) ═══ -->
+  <aside class="alerts-panel" id="alerts-panel">
+    <div class="alerts-panel__header">
+      <div class="alerts-panel__title">
+        🛡️ Discipline Guard
+      </div>
+      <span class="badge badge--info" id="alert-count">0</span>
+    </div>
+    <div class="alerts-panel__body" id="alerts-body">
+      <!-- Welcome alert -->
+      <div class="alert-card info">
+        <div class="alert-card__header">
+          <span class="alert-card__icon">💡</span>
+          <span class="alert-card__title">Welcome</span>
+          <span class="alert-card__time">now</span>
+        </div>
+        <div class="alert-card__message">
+          Trade Co-Pilot is ready. Running in <strong>Demo Mode</strong> with simulated data. Connect your Kite API for live trading.
+        </div>
+      </div>
+    </div>
+
+    <!-- Discipline Checklist (pinned at bottom) -->
+    <div class="discipline-checklist" id="discipline-checklist-sidebar">
+      <div class="discipline-checklist__title">📋 Pre-Trade Checklist</div>
+      <div class="discipline-checklist__item">
+        <span class="discipline-checklist__status ok" id="dc-signal">✓</span>
+        <span>Signal score ≥ 4/5</span>
+      </div>
+      <div class="discipline-checklist__item">
+        <span class="discipline-checklist__status ok" id="dc-trades">✓</span>
+        <span>Under max trade count</span>
+      </div>
+      <div class="discipline-checklist__item">
+        <span class="discipline-checklist__status ok" id="dc-loss">✓</span>
+        <span>Under max loss limit</span>
+      </div>
+      <div class="discipline-checklist__item">
+        <span class="discipline-checklist__status ok" id="dc-target">✓</span>
+        <span>Target not yet hit</span>
+      </div>
+      <div class="discipline-checklist__item">
+        <span class="discipline-checklist__status ok" id="dc-expiry">✓</span>
+        <span>Expiry day check</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══ BOTTOM BAR ═══ -->
+  <footer class="bottom-bar" id="bottom-bar">
+    <div class="bottom-bar__item">
+      <span class="label">Index:</span>
+      <span class="value" id="bb-index">NIFTY</span>
+    </div>
+    <div class="bottom-bar__item">
+      <span class="label">TF:</span>
+      <span class="value" id="bb-timeframe">15m</span>
+    </div>
+    <div class="bottom-bar__item">
+      <span class="label">VWAP:</span>
+      <span class="value" id="bb-vwap">—</span>
+    </div>
+    <div class="bottom-bar__item">
+      <span class="label">MACD:</span>
+      <span class="value" id="bb-macd">—</span>
+    </div>
+    <div class="bottom-bar__item">
+      <span class="label">PCR:</span>
+      <span class="value" id="bb-pcr">—</span>
+    </div>
+    <div class="bottom-bar__item">
+      <span class="label">Day H/L:</span>
+      <span class="value" id="bb-dayhl">— / —</span>
+    </div>
+    <div class="bottom-bar__log" id="bb-log">
+      Ready — Demo mode active
+    </div>
+  </footer>
+
+</div>
+
+<!-- Trade Confirmation Modal -->
+<div class="modal-overlay" id="order-modal">
+  <div class="modal-card">
+    <div class="modal-card__header">
+      <span class="modal-card__title" id="modal-order-title">Confirm Order</span>
+      <button class="modal-card__close" id="modal-order-close">✕</button>
+    </div>
+    <div class="modal-card__body">
+      <div class="order-summary-box" id="modal-order-summary">
+        <!-- Dynamic order details -->
+      </div>
+      <div class="modal-card__warning hidden" id="modal-signal-warning">
+        ⚠️ Warning: Current Signal Score is <strong id="modal-warning-score">2/5</strong>. Signal compliance rule violated!
+      </div>
+    </div>
+    <div class="modal-card__footer">
+      <button class="btn btn--ghost" id="modal-order-cancel">Cancel</button>
+      <button class="btn btn--primary" id="modal-order-confirm">Confirm & Place Order</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ═══ SCRIPTS ═══ -->
+<script src="js/market-data.js"></script>
+<script src="js/indicators.js"></script>
+<script src="js/signal-engine.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/discipline.js"></script>
+<script src="js/pnl-tracker.js"></script>
+<script src="js/option-chain.js"></script>
+<script src="js/journal.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/trade-engine.js"></script>
+<script src="js/order-book.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
